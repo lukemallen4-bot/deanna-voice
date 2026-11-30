@@ -63,6 +63,19 @@ button{font:inherit;color:inherit}
 .strip{container-type:size}
 .chip .em{font-size:clamp(28px,46cqh,80px);line-height:1}
 .chip span{font-weight:700;font-size:clamp(15px,20cqh,30px);white-space:nowrap}
+.sendbtn{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.sendwrap{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;gap:10px;box-sizing:border-box;
+  padding-block:calc(env(safe-area-inset-top,0px) + 10px) calc(env(safe-area-inset-bottom,0px) + 10px);
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.sendwrap h2{margin:0;font-size:clamp(20px,3vh,30px);text-wrap:balance}
+.sendwrap .msgprev{background:var(--panel);border:2px solid var(--line);border-radius:var(--r);padding:12px;font-size:clamp(18px,2.6vh,26px);font-weight:700}
+.sendwrap .grid{flex:1;min-height:0}
+.sendwrap .cancel{min-height:72px;border-radius:var(--r);border:2px solid var(--line);background:var(--panel);font-weight:700;font-size:1.2rem;cursor:pointer}
+.contactrow{display:flex;align-items:center;gap:12px;padding:8px;border:2px solid var(--line);border-radius:12px}
+.contactrow .preview{width:56px;height:56px;font-size:32px}
+.contactrow .who{flex:1;min-width:0}
+.contactrow .who b{display:block}
+.contactrow .who span{color:var(--muted);font-size:.9rem}
 .speakbtn{background:var(--speak);color:var(--speak-fg);border-color:var(--speak);min-width:120px;font-size:1.2rem}
 
 /* board */
@@ -135,6 +148,7 @@ button{font:inherit;color:inherit}
   <div class="top">
     <div class="strip" id="strip" data-empty="Tap pictures to build a sentence. Tap here to say it." role="button" aria-label="Sentence. Tap to say it."></div>
     <button class="tool" id="backspaceBtn" aria-label="Remove last word"><span class="ico">⌫</span>Back</button>
+    <button class="tool sendbtn" id="sendBtn" aria-label="Send as a text message" hidden><span class="ico">✉</span>Send</button>
   </div>
   <div id="editbar" class="editbar" hidden>
     <span>Editing: tap a picture to change it</span><span class="sp"></span>
@@ -182,9 +196,12 @@ function ketoVeg(){return {name:'Vegetables',items:[
 function ketoDrink(){return {name:'Drinks',items:[
   it('Thirsty','🫗','desc'),it('More','➕','desc'),it('Water','💧','thing'),it('Sparkling water','🫧','thing'),it('Shake','🥤','thing',{say:'My keto shake'}),
   it('Almond milk','🥛','thing'),it('Heavy cream','🍶','thing'),it('Coffee','☕','thing'),it('Tea','🍵','thing'),it('Diet soda','🥫','thing')]}}
+function starterContacts(){return [
+  {id:id(),name:'Mom',phone:'',emoji:'👩',img:''},{id:id(),name:'Dad',phone:'',emoji:'👨',img:''},{id:id(),name:'Aunt Janet',phone:'',emoji:'👩‍🦰',img:''}]}
 function starter(){
   return {
-    version:1,dataV:4,
+    version:1,dataV:5,
+    contacts:starterContacts(),
     settings:{cols:5,rows:3,phoneCols:3,phoneRows:4,mode:'sentence',holdMs:0,repeatMs:800,voiceURI:'',rate:0.9,pitch:1,pin:'1234',theme:''},
     home:'home',
     boards:{
@@ -215,7 +232,10 @@ function starter(){
 let S=load()||starter();
 (function migrate(){
   if((S.dataV||0)<4){S.settings.phoneCols=3;S.settings.phoneRows=4}
-  if((S.dataV||0)>=3){S.dataV=4;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
+  if(!S.contacts)S.contacts=starterContacts();
+  if((S.dataV||0)===4){S.dataV=5;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
+  if((S.dataV||0)>=5)return;
+  if((S.dataV||0)>=3){S.dataV=5;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
   const orig=['Eat','Drink','More','Water','Juice','Coffee','Milk','Snack','Breakfast','Lunch','Dinner','Hungry','Thirsty'];
   const f=S.boards.food, same=f&&f.items.map(i=>i.label).join('|')===orig.join('|');
   if(!f||same)S.boards.food=ketoFood(); else S.boards.ketofood=Object.assign(ketoFood(),{name:'Keto food'});
@@ -225,7 +245,7 @@ let S=load()||starter();
   if(h&&!h.items.some(i=>i.link==='drink')){const k=h.items.findIndex(i=>i.label==='Tired'&&!i.link);
     const d=fold('Drinks','🥤','drink');if(k>=0){h.items.splice(k,1,d);const fe=S.boards.feel;if(fe&&!fe.items.some(i=>i.label==='Tired'))fe.items.push(it('Tired','😴','desc'))}else h.items.push(d)}
   if(S.boards.ketofood&&h)h.items.push(fold('Keto food','🥑','ketofood'));
-  S.dataV=4;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  S.dataV=5;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 })();
 let board=S.home, page=0, stack=[], editing=false, sentence=[];
 function load(){try{const t=localStorage.getItem(KEY);return t?JSON.parse(t):null}catch(e){return null}}
@@ -384,8 +404,29 @@ function render(){
   $('#prevBtn').hidden=page===0;$('#nextBtn').hidden=page>=pages-1;
   $('#boardName').textContent=b.name+(pages>1?` · page ${page+1} of ${pages}`:'');
   $('#editbar').hidden=!editing;
+  $('#sendBtn').hidden=!canSend();
   renderStrip();
 }
+/* Sending: Send, then tap a person's picture. The phone's Messages app opens with the message and number filled in. */
+const canSend=()=>(S.contacts||[]).some(c=>c.phone);
+const smsLink=(phone,body)=>{const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  return 'sms:'+phone.replace(/[^\d+]/g,'')+(ios?'&':'?')+'body='+encodeURIComponent(body)};
+function openSend(){
+  const text=sentence.map(words).join(' ');
+  if(!text){say('Pick some words first');return}
+  const list=(S.contacts||[]).filter(c=>c.phone);
+  const w=document.createElement('div');w.className='sendwrap';w.setAttribute('role','dialog');w.setAttribute('aria-label','Send to');
+  const {cols}=gridSize();const c=Math.min(Math.max(2,Math.min(cols,3)),list.length||1);const r=Math.ceil(list.length/c)||1;
+  w.innerHTML=`<h2>Who should get this?</h2><div class="msgprev"></div><div class="grid" style="grid-template-columns:repeat(${c},minmax(0,1fr));grid-template-rows:repeat(${r},minmax(0,1fr))"></div><button class="cancel">✕ Cancel</button>`;
+  w.querySelector('.msgprev').textContent='“'+text+'”';
+  const g=w.querySelector('.grid');
+  list.forEach(p=>{const el=document.createElement('div');el.className='cell c-people';el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label','Send to '+p.name);
+    const pc=document.createElement('div');pc.className='pic';pc.appendChild(pic(p));const l=document.createElement('div');l.className='lbl';l.textContent=p.name;el.append(pc,l);
+    bindPress(el,()=>{say('Sending to '+p.name);w.remove();location.href=smsLink(p.phone,text)},{always:true});g.appendChild(el)});
+  bindPress(w.querySelector('.cancel'),()=>w.remove(),{always:true});
+  document.body.appendChild(w);
+}
+
 function renderStrip(){
   const s=$('#strip');s.innerHTML='';
   sentence.forEach(i=>{const c=document.createElement('div');c.className='chip';c.appendChild(pic(i));const t=document.createElement('span');t.textContent=i.label;c.appendChild(t);s.appendChild(c)});
@@ -398,6 +439,7 @@ function tapItem(i){
 }
 bindPress($('#homeBtn'),()=>{board=S.home;page=0;stack=[];render()});
 bindPress($('#strip'),()=>saySentence(sentence));
+bindPress($('#sendBtn'),openSend);
 bindPress($('#backspaceBtn'),()=>{sentence.pop();renderStrip()});
 bindPress($('#clearBtn'),()=>{sentence=[];renderStrip()});
 bindPress($('#prevBtn'),()=>{page--;render()},{always:true});
@@ -451,6 +493,26 @@ function readPhoto(file){return new Promise((res,rej)=>{
     c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
     res(c.toDataURL('image/jpeg',0.78))};im.src=fr.result};fr.readAsDataURL(file)})}
 
+function editContact(ct){
+  const isNew=!ct;const d=ct?Object.assign({},ct):{id:id(),name:'',phone:'',emoji:'🙂',img:''};
+  const p=modal(`<h2>${isNew?'Add a person':'Change this person'}</h2>
+    <div class="row" style="align-items:center"><div class="preview" id="pv"></div>
+      <div class="btns" style="justify-content:flex-start;flex:1"><button class="btn primary" id="photo">Take or choose photo</button><button class="btn" id="nophoto">Remove photo</button></div></div>
+    <div class="field"><label for="c-name">Name on the button</label><input type="text" id="c-name" value="${esc(d.name)}" placeholder="Mom"></div>
+    <div class="field"><label for="c-phone">Mobile number</label><input type="tel" id="c-phone" value="${esc(d.phone)}" placeholder="555 123 4567" autocomplete="off"></div>
+    <div class="msg" id="cmsg"></div>
+    <div class="btns">${isNew?'':'<button class="btn danger" id="del">Remove person</button>'}<button class="btn" id="cancel">Back</button><button class="btn primary" id="saveC">Save</button></div>`);
+  const pv=p.querySelector('#pv');const drawPv=()=>{pv.innerHTML='';pv.appendChild(pic(d,'x'))};drawPv();
+  p.querySelector('#photo').onclick=()=>{const fi=$('#fileIn');fi.value='';fi.onchange=async()=>{if(!fi.files[0])return;try{d.img=await readPhoto(fi.files[0]);drawPv()}catch(e){p.querySelector('#cmsg').textContent='That photo could not be opened. Try a JPG or PNG.'}};fi.click()};
+  p.querySelector('#nophoto').onclick=()=>{d.img='';drawPv()};
+  p.querySelector('#cancel').onclick=openSettings;
+  if(!isNew)p.querySelector('#del').onclick=()=>{S.contacts=S.contacts.filter(x=>x.id!==d.id);save();render();openSettings()};
+  p.querySelector('#saveC').onclick=()=>{d.name=p.querySelector('#c-name').value.trim();d.phone=p.querySelector('#c-phone').value.trim();
+    if(!d.name){p.querySelector('#cmsg').textContent='Add a name.';return}
+    if(d.phone&&d.phone.replace(/[^\d]/g,'').length<7){p.querySelector('#cmsg').textContent='That number looks too short.';return}
+    S.contacts=S.contacts||[];const k=S.contacts.findIndex(x=>x.id===d.id);if(k>=0)S.contacts[k]=d;else S.contacts.push(d);
+    if(save()){render();openSettings()}};
+}
 function editItem(item){
   const b=S.boards[board];const isNew=!item;
   const d=item?Object.assign({},item):{id:id(),label:'',say:'',emoji:'⭐',img:'',color:'thing',link:''};
@@ -523,12 +585,21 @@ function openSettings(){
     <div class="row"><div class="field"><label for="s-theme">Colors</label><select id="s-theme"><option value="">Match the device</option><option value="light" ${st.theme==='light'?'selected':''}>Light</option><option value="dark" ${st.theme==='dark'?'selected':''}>Dark</option></select></div>
       <div class="field"><label for="s-pin">Caregiver PIN (4 to 6 digits)</label><input type="text" inputmode="numeric" id="s-pin" value="${esc(st.pin)}"></div></div>
     <div class="msg" id="smsg"></div>
+    <h2>Send messages</h2><p>People Deanna can send her sentence to. Only people with a number show up when she taps Send.</p>
+    <div id="clist" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="btns" style="justify-content:flex-start"><button class="btn" id="addC">Add a person</button></div>
     <h2>Backup</h2><p>Copy a backup of every page and photo, then paste it into a note or email to yourself.</p>
     <div class="btns" style="justify-content:flex-start"><button class="btn" id="exp">Copy backup</button><button class="btn" id="imp">Restore from backup file</button><button class="btn danger" id="reset">Start over with sample pages</button></div>
     <textarea id="bk" rows="3" hidden style="font:12px monospace;padding:8px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--fg)"></textarea>
     <div class="btns"><button class="btn" id="cancel">Cancel</button><button class="btn primary" id="saveS">Save settings</button></div>`);
   const v=k=>p.querySelector(k).value;
   p.querySelector('#cancel').onclick=close;
+  const cl=p.querySelector('#clist');
+  (S.contacts||[]).forEach(c=>{const r=document.createElement('div');r.className='contactrow';
+    const pv=document.createElement('div');pv.className='preview';pv.appendChild(pic(c,'x'));
+    const who=document.createElement('div');who.className='who';const b=document.createElement('b');b.textContent=c.name;const sp=document.createElement('span');sp.textContent=c.phone||'No number yet';who.append(b,sp);
+    const e=document.createElement('button');e.className='btn';e.textContent='Change';e.onclick=()=>editContact(c);r.append(pv,who,e);cl.appendChild(r)});
+  p.querySelector('#addC').onclick=()=>editContact(null);
   const keepEl=()=>{try{const k=v('#s-elkey').trim();if(k)localStorage.setItem(EL_KEY,k);else localStorage.removeItem(EL_KEY)}catch(e){}
     st.elVoice=v('#s-elvoice').trim()||EL_DEFAULT_VOICE;st.useEl=v('#s-useel')==='1'};
   p.querySelector('#test').onclick=()=>{const o={...st};keepEl();st.voiceURI=v('#s-voice');st.rate=+v('#s-rate');st.pitch=+v('#s-pitch');say('Hi, I would like a drink, please.');Object.assign(st,o)};
