@@ -408,7 +408,7 @@ function render(){
   renderStrip();
 }
 /* Sending: Send, then tap a person's picture. The phone's Messages app opens with the message and number filled in. */
-const canSend=()=>(S.contacts||[]).some(c=>c.phone);
+const canSend=()=>!!S.settings.sendOn&&(S.contacts||[]).some(c=>c.phone);
 const smsLink=(phone,body)=>{const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   return 'sms:'+phone.replace(/[^\d+]/g,'')+(ios?'&':'?')+'body='+encodeURIComponent(body)};
 function openSend(){
@@ -585,7 +585,8 @@ function openSettings(){
     <div class="row"><div class="field"><label for="s-theme">Colors</label><select id="s-theme"><option value="">Match the device</option><option value="light" ${st.theme==='light'?'selected':''}>Light</option><option value="dark" ${st.theme==='dark'?'selected':''}>Dark</option></select></div>
       <div class="field"><label for="s-pin">Caregiver PIN (4 to 6 digits)</label><input type="text" inputmode="numeric" id="s-pin" value="${esc(st.pin)}"></div></div>
     <div class="msg" id="smsg"></div>
-    <h2>Send messages</h2><p>People Deanna can send her sentence to. Only people with a number show up when she taps Send.</p>
+    <h2>Send messages</h2><p>People Deanna can send her sentence to. Only people with a number show up when she taps Send. Sending opens the Messages app, so it won't work while Guided Access is on.</p>
+    <div class="field"><label for="s-sendon">Show the Send button</label><select id="s-sendon"><option value="0">No, keep it hidden</option><option value="1" ${st.sendOn?'selected':''}>Yes</option></select></div>
     <div id="clist" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="btns" style="justify-content:flex-start"><button class="btn" id="addC">Add a person</button></div>
     <h2>Backup</h2><p>Copy a backup of every page and photo, then paste it into a note or email to yourself.</p>
@@ -620,7 +621,7 @@ function openSettings(){
     bd.name=v('#s-name').trim()||bd.name;
     Object.assign(st,{phoneCols:cl(parseInt(v('#s-pcols'))||3,1,6),phoneRows:cl(parseInt(v('#s-prows'))||4,1,8),cols:cl(parseInt(v('#s-cols'))||5,2,10),rows:cl(parseInt(v('#s-rows'))||4,1,8),mode:v('#s-mode'),
       holdMs:Math.round(cl(+v('#s-hold')||0,0,3)*1000),repeatMs:Math.round(cl(+v('#s-rep')||0,0,5)*1000),
-      voiceURI:v('#s-voice'),useEl:v('#s-useel')==='1',elVoice:v('#s-elvoice').trim()||EL_DEFAULT_VOICE,rate:cl(+v('#s-rate')||1,.5,1.5),pitch:cl(+v('#s-pitch')||1,.5,1.5),theme:v('#s-theme'),pin});
+      voiceURI:v('#s-voice'),sendOn:v('#s-sendon')==='1',useEl:v('#s-useel')==='1',elVoice:v('#s-elvoice').trim()||EL_DEFAULT_VOICE,rate:cl(+v('#s-rate')||1,.5,1.5),pitch:cl(+v('#s-pitch')||1,.5,1.5),theme:v('#s-theme'),pin});
     keepEl();
     if(save()){applyTheme();close();render()}
   };
