@@ -79,6 +79,7 @@ button{font:inherit;color:inherit}
 .cell .hold{position:absolute;left:0;bottom:0;height:8px;width:0;background:var(--fg);opacity:.55}
 .cell.holding .hold{width:100%;transition:width var(--hold-ms,300ms) linear}
 .cell.blank{background:transparent;border:3px dashed var(--line);box-shadow:none;cursor:default}
+.cell.nav{background:var(--panel);border:3px solid var(--accent);color:var(--accent)}
 .cell.add{background:transparent;border:3px dashed var(--accent);color:var(--accent);box-shadow:none}
 .c-people{background:var(--c-people)} .c-action{background:var(--c-action)} .c-desc{background:var(--c-desc)}
 .c-thing{background:var(--c-thing)} .c-social{background:var(--c-social)} .c-place{background:var(--c-place)}
@@ -179,18 +180,36 @@ function ketoVeg(){return {name:'Vegetables',items:[
 function ketoDrink(){return {name:'Drinks',items:[
   it('Thirsty','🫗','desc'),it('More','➕','desc'),it('Water','💧','thing'),it('Sparkling water','🫧','thing'),it('Shake','🥤','thing',{say:'My keto shake'}),
   it('Almond milk','🥛','thing'),it('Heavy cream','🍶','thing'),it('Coffee','☕','thing'),it('Tea','🍵','thing'),it('Diet soda','🥫','thing')]}}
+/* "I want" opens a page of choices; each choice opens its own page and adds its words to the sentence,
+   so three taps make "I want to eat eggs", spoken out loud as a whole sentence. */
+function wantBoard(){return {name:'I want',items:[
+  fold('To go','🚶','go'),fold('To eat','🍽️','food'),fold('To drink','🥤','drink'),fold('To play','🎲','play')].map(i=>Object.assign(i,{color:'action',addWord:true}))}}
+function goBoard(){return {name:'To go',items:[
+  it('Outside','🌳','place'),it('For a ride','🚗','place'),it('For a walk','🚶','place'),it('Bathroom','🚻','place',{say:'to the bathroom'}),it('To bed','🛏️','place'),
+  it('Home','🏠','place'),it('Store','🛒','place',{say:'to the store'}),it('Park','🏞️','place',{say:'to the park'}),it('Doctor','🩺','place',{say:'to the doctor'}),it('Church','⛪','place',{say:'to church'})]}}
+function playBoard(){return {name:'To play',items:[
+  it('Cards','🃏','action'),it('A game','🎲','action'),it('Puzzle','🧩','action',{say:'a puzzle'}),it('Coloring','🖍️','action',{say:'coloring'}),it('Ball','⚽','action',{say:'ball'}),
+  it('Bingo','🔢','action'),it('Music','🎵','action'),it('iPad','📱','action',{say:'on the iPad'}),it('Outside','🌳','action'),it('Dolls','🪆','action',{say:'with dolls'})]}}
+function addWant(S){
+  if(!S.boards.want)S.boards.want=wantBoard();
+  if(!S.boards.go)S.boards.go=goBoard();
+  if(!S.boards.play)S.boards.play=playBoard();
+  const h=S.boards[S.home];
+  const w=h&&h.items.find(i=>i.label==='I want'&&!i.link);
+  if(w){w.link='want';w.addWord=true}
+}
 function starterContacts(){return [
   {id:id(),name:'Mom',phone:'',emoji:'👩',img:''},{id:id(),name:'Dad',phone:'',emoji:'👨',img:''},{id:id(),name:'Aunt Janet',phone:'',emoji:'👩‍🦰',img:''}]}
 function starter(){
   return {
-    version:1,dataV:5,
+    version:1,dataV:6,
     contacts:starterContacts(),
     settings:{cols:5,rows:3,phoneCols:3,phoneRows:4,mode:'sentence',holdMs:0,repeatMs:800,voiceURI:'',rate:0.9,pitch:1,pin:'1234',theme:''},
     home:'home',
     boards:{
       home:{name:'Home',items:[
         it('Yes','👍','social'),it('No','👎','social'),it('Help','🆘','action'),it('Bathroom','🚻','place'),it('Hurt','🤕','desc'),
-        it('I want','🙋','action'),it('I need','❗','action'),fold('Drinks','🥤','drink'),it('Stop','✋','action'),it('All done','✅','social'),
+        it('I want','🙋','action',{link:'want',addWord:true}),it('I need','❗','action'),fold('Drinks','🥤','drink'),it('Stop','✋','action'),it('All done','✅','social'),
         fold('Feelings','🙂','feel'),fold('People','👪','people'),fold('Food','🍎','food'),fold('Things to do','📺','do'),fold('Chat','💬','chat')]},
       chat:{name:'Chat',items:[
         it('Hello','👋','social'),it('Goodbye','🙋‍♀️','social'),it('Please','🙏','social'),it('Thank you','💐','social'),it('I love you','❤️','social'),
@@ -205,6 +224,9 @@ function starter(){
       food:ketoFood(),
       drink:ketoDrink(),
       veg:ketoVeg(),
+      want:wantBoard(),
+      go:goBoard(),
+      play:playBoard(),
       do:{name:'Things to do',items:[
         it('Watch TV','📺','action'),it('Music','🎵','action'),it('Go outside','🌳','action'),it('Go for a ride','🚗','action'),it('Bed','🛏️','place'),
         it('Shower','🚿','action'),it('Phone call','📞','action'),it('iPad','📱','thing'),it('Read','📖','action'),it('Rest','🛋️','action')]}
@@ -214,11 +236,12 @@ function starter(){
 
 let S=load()||starter();
 (function migrate(){
+  if((S.dataV||0)>=5&&(S.dataV||0)<6){addWant(S);S.dataV=6;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
   if((S.dataV||0)<4){S.settings.phoneCols=3;S.settings.phoneRows=4}
   if(!S.contacts)S.contacts=starterContacts();
-  if((S.dataV||0)===4){S.dataV=5;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
-  if((S.dataV||0)>=5)return;
-  if((S.dataV||0)>=3){S.dataV=5;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
+  if((S.dataV||0)===4){addWant(S);S.dataV=6;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
+  if((S.dataV||0)>=6)return;
+  if((S.dataV||0)>=3){addWant(S);S.dataV=6;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
   const orig=['Eat','Drink','More','Water','Juice','Coffee','Milk','Snack','Breakfast','Lunch','Dinner','Hungry','Thirsty'];
   const f=S.boards.food, same=f&&f.items.map(i=>i.label).join('|')===orig.join('|');
   if(!f||same)S.boards.food=ketoFood(); else S.boards.ketofood=Object.assign(ketoFood(),{name:'Keto food'});
@@ -228,7 +251,7 @@ let S=load()||starter();
   if(h&&!h.items.some(i=>i.link==='drink')){const k=h.items.findIndex(i=>i.label==='Tired'&&!i.link);
     const d=fold('Drinks','🥤','drink');if(k>=0){h.items.splice(k,1,d);const fe=S.boards.feel;if(fe&&!fe.items.some(i=>i.label==='Tired'))fe.items.push(it('Tired','😴','desc'))}else h.items.push(d)}
   if(S.boards.ketofood&&h)h.items.push(fold('Keto food','🥑','ketofood'));
-  S.dataV=5;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  addWant(S);S.dataV=6;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 })();
 let board=S.home, page=0, stack=[], editing=false, sentence=[];
 function load(){try{const t=localStorage.getItem(KEY);return t?JSON.parse(t):null}catch(e){return null}}
@@ -361,19 +384,39 @@ function pic(i,cls){
   if(i.img){const im=document.createElement('img');im.src=i.img;im.alt='';return im}
   const s=document.createElement('span');s.className=cls||'em';s.textContent=i.emoji||'⬜';return s;
 }
+/* Paging uses big buttons in the grid itself, always in the same corners:
+   bottom right is "Next page" (on the last page it goes back to the first), bottom left is "Page back".
+   Very small grids (under 3 buttons) keep the small arrows in the footer instead. */
+function paginate(n,per){
+  if(n<=per||per<3)return null;
+  const pages=[];let s=0;
+  while(s<n){const prev=pages.length>0, cap=per-1-(prev?1:0);pages.push({start:s,count:Math.min(cap,n-s),prev});s+=cap}
+  return pages;
+}
+function navCell(kind,label,emoji,fn){
+  const c=document.createElement('div');c.className='cell nav';c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-label',label);
+  c.innerHTML=`<div class="pic"><span class="em">${emoji}</span></div><div class="lbl">${label}</div><div class="hold"></div>`;
+  bindPress(c,fn,{always:true});return c;
+}
 function render(){
   const b=S.boards[board]||S.boards[S.home];
   const {cols,rows}=gridSize(), per=cols*rows;
   const items=b.items.slice();
   if(editing)items.push({add:true});
-  const pages=Math.max(1,Math.ceil(items.length/per));
+  const pgs=paginate(items.length,per);
+  const pages=pgs?pgs.length:Math.max(1,Math.ceil(items.length/per));
   if(page>=pages)page=pages-1;
   const g=$('#grid');g.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;g.style.gridTemplateRows=`repeat(${rows},minmax(0,1fr))`;
   g.innerHTML='';
-  items.slice(page*per,page*per+per).forEach(i=>{
+  const pg=pgs?pgs[page]:{start:page*per,count:per,prev:false};
+  const slots=new Array(per).fill(null);
+  if(pgs){slots[per-1]=page<pages-1?navCell('next','Next page','➡️',()=>{page++;render()}):navCell('next','First page','↩️',()=>{page=0;render()});
+    if(pg.prev)slots[(rows-1)*cols]=navCell('prev','Page back','⬅️',()=>{page--;render()})}
+  const placeAt=[];for(let k=0;k<per;k++)if(!slots[k])placeAt.push(k);
+  items.slice(pg.start,pg.start+pg.count).forEach((i,n)=>{const at=placeAt[n];
     const c=document.createElement('div');c.tabIndex=0;c.setAttribute('role','button');
     if(i.add){c.className='cell add';c.innerHTML='<div class="pic"><span class="em">＋</span></div><div class="lbl">Add picture</div>';
-      c.onclick=()=>editItem(null);g.appendChild(c);return}
+      c.onclick=()=>editItem(null);slots[at]=c;return}
     c.className='cell c-'+(i.color||'thing')+(i.link?' folder':'');c.setAttribute('aria-label',i.label);
     const p=document.createElement('div');p.className='pic';p.appendChild(pic(i));
     const l=document.createElement('div');l.className='lbl';l.textContent=i.label;
@@ -381,10 +424,10 @@ function render(){
     c.append(p,l,h);
     bindPress(c,()=>tapItem(i));
     c.addEventListener('click',()=>{if(editing)editItem(i)});
-    g.appendChild(c);
+    slots[at]=c;
   });
-  for(let k=g.children.length;k<per;k++){const c=document.createElement('div');c.className='cell blank';g.appendChild(c)}
-  $('#prevBtn').hidden=page===0;$('#nextBtn').hidden=page>=pages-1;
+  slots.forEach(c=>{if(!c){c=document.createElement('div');c.className='cell blank'}g.appendChild(c)});
+  $('#prevBtn').hidden=!!pgs||page===0;$('#nextBtn').hidden=!!pgs||page>=pages-1;
   $('#boardName').textContent=b.name+(pages>1?` · page ${page+1} of ${pages}`:'');
   $('#editbar').hidden=!editing;
   $('#sendBtn').hidden=!canSend();
@@ -416,9 +459,16 @@ function renderStrip(){
   s.scrollLeft=s.scrollWidth;
 }
 function tapItem(i){
-  if(i.link&&S.boards[i.link]){stack.push(board);board=i.link;page=0;render();say(i.label);return}
-  if(S.settings.mode==='speak'){say(words(i));return}
-  sentence.push(i);renderStrip();say(words(i));
+  const speakMode=S.settings.mode==='speak';
+  if(i.link&&S.boards[i.link]){
+    stack.push(board);board=i.link;page=0;
+    if(i.addWord&&!speakMode){sentence.push(i);say(words(i))}else say(i.label);
+    render();return}
+  if(speakMode){say(words(i));return}
+  // a word that finishes a phrase like "I want, to eat" speaks the whole sentence
+  const prev=sentence[sentence.length-1];
+  sentence.push(i);renderStrip();
+  if(prev&&prev.link&&prev.addWord)saySentence(sentence);else say(words(i));
 }
 bindPress($('#homeBtn'),()=>{board=S.home;page=0;stack=[];render()});
 bindPress($('#strip'),()=>saySentence(sentence));
@@ -508,6 +558,7 @@ function editItem(item){
     <div class="field"><label for="f-say">What she says (if different)</label><input type="text" id="f-say" value="${esc(d.say)}" placeholder="I would like some water, please"></div>
     <div class="field"><label>Button color</label><div class="swatches" id="sw">${COLORS.map(([k,n])=>`<button class="c-${k}" data-c="${k}" title="${n}" aria-label="${n}" aria-pressed="${d.color===k}"></button>`).join('')}</div></div>
     <div class="field"><label for="f-link">Opens a page of pictures</label><select id="f-link"><option value="">No, it just speaks</option>${boardOpts}<option value="__new">Yes, make a new page</option></select></div>
+    <div class="field"><label for="f-addw">When it opens a page</label><select id="f-addw"><option value="0">Just open the page</option><option value="1" ${d.addWord?'selected':''}>Also add its words to the sentence (like “I want”)</option></select></div>
     ${isNew?'':`<div class="row"><button class="btn" id="mvL">◀ Move earlier</button><button class="btn" id="mvR">Move later ▶</button></div>`}
     <div class="btns">${isNew?'':'<button class="btn danger" id="del">Delete</button>'}<button class="btn" id="cancel">Cancel</button><button class="btn primary" id="saveI">Save</button></div>`);
   const pv=p.querySelector('#pv');const drawPv=()=>{pv.innerHTML='';pv.appendChild(pic(d,'x'))};drawPv();
@@ -528,7 +579,7 @@ function editItem(item){
     if(!d.label){p.querySelector('#f-label').focus();return}
     let link=p.querySelector('#f-link').value;
     if(link==='__new'){link='b'+id();S.boards[link]={name:d.label,items:[]};d.color='folder'}
-    d.link=link;
+    d.link=link;d.addWord=!!link&&p.querySelector('#f-addw').value==='1';
     if(isNew)b.items.push(d);else Object.assign(b.items[idx()],d);
     if(elOn()&&navigator.onLine!==false&&!clips.has(clipId(words(d))))fetchClip(words(d)).catch(()=>{});
     if(save()){close();render()}
